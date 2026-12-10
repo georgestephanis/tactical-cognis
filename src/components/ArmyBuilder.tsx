@@ -18,6 +18,7 @@ import { loadAndMergeFaction, normalizeName, getDatasheetCosts } from '../utils/
 import { groupAttachedEntries, getPrintableDetachmentRules, getDeploymentLikelihoodBadge } from '../utils/rosterPrint';
 import { getPresetLetter, collectArmyDispositions, resolveArmyDisposition } from '../utils/missionIntel';
 import { getRosterUnitModelCounts, getUnitActiveWeapons, getLoadoutWargearPoints, getChoicePoints } from '../utils/loadout';
+import { resolveRosterGatedRole } from '../utils/attachments';
 import type { AttachableEntry, PrintableUnitWrapper } from '../utils/rosterPrint';
 import type { MergedFaction } from '../utils/dataMapper';
 import RulesText from './RulesText';
@@ -790,6 +791,19 @@ function matchEnhancementGrant(
   });
 }
 
+/** Role a roster-gated leader group grants this character for this squad — see `resolveRosterGatedRole`. */
+function rosterGatedRole(
+  charCatalog: MergedUnit | undefined,
+  bodyguard: RosterUnit,
+  roster: RosterUnit[]
+): string | null | undefined {
+  return resolveRosterGatedRole(
+    charCatalog?.appDatasheet?.leadConditions,
+    normalizeName(bodyguard.name),
+    new Set(roster.map(u => normalizeName(u.name)))
+  );
+}
+
 /**
  * Validates whether a character can attach to a bodyguard squad under leader/support limits.
  */
@@ -820,8 +834,11 @@ function canAttachCharacterToSquad(
     return { allowed: false, reason: 'Attached group cannot have >1 enhancement' };
   }
   const characterGrant = matchEnhancementGrant(getEnhancementBodyguardGrant(character.enhancementName, factionData), bodyguard, bgCatalog);
-  const isSupport = (charCatalog.appDatasheet?.rules?.some(r => r.name.toLowerCase() === 'support') || false)
-    || characterGrant?.bodyguardType === 'support';
+  const gatedRole = rosterGatedRole(charCatalog, bodyguard, roster);
+  const isSupport = gatedRole
+    ? gatedRole === 'support'
+    : (charCatalog.appDatasheet?.rules?.some(r => r.name.toLowerCase() === 'support') || false)
+      || characterGrant?.bodyguardType === 'support';
   const isWarboss = charCatalog.appDatasheet?.models?.[0]?.keywords?.some(k => k.toLowerCase() === 'warboss') || false;
 
   // Calculate attached counts
@@ -832,8 +849,11 @@ function canAttachCharacterToSquad(
   attached.forEach(c => {
     const cCat = factionData.units.find(u => u.slug === c.unitSlug) || (factionData.alliedUnits && factionData.alliedUnits.find(u => u.slug === c.unitSlug));
     const cGrant = matchEnhancementGrant(getEnhancementBodyguardGrant(c.enhancementName, factionData), bodyguard, bgCatalog);
-    const cIsSupport = (cCat?.appDatasheet?.rules?.some(r => r.name.toLowerCase() === 'support') || false)
-      || cGrant?.bodyguardType === 'support';
+    const cGatedRole = rosterGatedRole(cCat, bodyguard, roster);
+    const cIsSupport = cGatedRole
+      ? cGatedRole === 'support'
+      : (cCat?.appDatasheet?.rules?.some(r => r.name.toLowerCase() === 'support') || false)
+        || cGrant?.bodyguardType === 'support';
     const cIsWarboss = cCat?.appDatasheet?.models?.[0]?.keywords?.some(k => k.toLowerCase() === 'warboss') || false;
     
     if (cIsSupport) {
@@ -1387,7 +1407,12 @@ export const ArmyBuilder: React.FC<ArmyBuilderProps> = ({
 
     const normBodyguardName = normalizeName(bodyguard.name);
     const leadsNormalized = (datasheet.leads || []).map(normalizeName);
-    if (leadsNormalized.includes(normBodyguardName)) return true;
+    if (leadsNormalized.includes(normBodyguardName)) {
+      // Roster-gated groups can withdraw the attachment depending on the rest of the
+      // army. ponytail: a gated target also covered by an ungated group is treated as
+      // gated — no such overlap exists in the data; split the lists if one appears.
+      return rosterGatedRole(unit, bodyguard, roster) !== null;
+    }
 
     // An equipped enhancement can additionally grant leadership of a squad the
     // unit couldn't otherwise lead (e.g. Kaptin's Hat → Flash Gitz).

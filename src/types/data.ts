@@ -81,6 +81,15 @@ export interface LimitedWargearChoice {
   wargearItemIds: string[];
 }
 
+/** A roster-gated leader group — see `AppDatasheet.leadConditions`. All names normalized. */
+export interface LeadCondition {
+  targets: string[];
+  /** `leader` or `support` — the role this group confers while its gate holds. */
+  bodyguardType: string;
+  requiresInRoster: string[];
+  excludedIfInRoster: string[];
+}
+
 export interface LimitedWargearChoiceSet {
   id: string;
   miniatureId: string | null;
@@ -176,6 +185,12 @@ export interface Datasheet {
   damageProfiles: DamageProfile[];
   rules?: DatasheetRule[];
   leads?: string[];
+  /**
+   * Leader groups whose availability depends on the rest of the roster
+   * (`datasheet_bodyguard_group_required/excluded_roster_datasheet`). Their targets
+   * also appear in `leads`; resolve with `resolveRosterGatedRole`. Names are normalized.
+   */
+  leadConditions?: LeadCondition[];
   limitedWargearChoiceSets?: LimitedWargearChoiceSet[];
   /** Plain-text "you may replace X with Y" wargear prose (`wargear_rule.rulesText`), ordered. */
   wargearRules?: string[];

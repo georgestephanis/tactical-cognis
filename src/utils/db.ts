@@ -6,13 +6,14 @@ import type {
   CoreRuleComponent,
   CoreRuleFaqEntry,
   DispositionIntel,
-  AppSecondaryMission
+  AppSecondaryMission,
+  LeadCondition
 } from '../types/data';
 import { assembleDispositionIntel, assembleSecondaryMissions } from './missionIntel';
 import { parseHunterKeywords, isMalformedHunterKeyword } from './mathhammer';
 
 /** Newest companion-app data version this app has been verified against. Shown as the UI fallback until a DB loads — bump it after each refresh. */
-export const LATEST_TESTED_DB_VERSION = 995;
+export const LATEST_TESTED_DB_VERSION = 1008;
 
 
 // Handle cases where initSqlJs might be nested in a 'default' property due to Vite/ESM mismatch
@@ -443,6 +444,23 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
     WHERE dbgk.datasheetBodyguardGroupId IN (${bgIds})
   `) : [];
 
+  // Roster-gated groups (newer DBs only): the group applies only while the roster
+  // does / does not also contain another datasheet. Guarded — older DBs lack the tables.
+  const rosterGate = async (table: string) => {
+    if (!bgIds) return [];
+    try {
+      return await query(`
+        SELECT g.datasheetBodyguardGroupId, d.name
+        FROM ${table} g JOIN datasheet d ON d.id = g.datasheetId
+        WHERE g.datasheetBodyguardGroupId IN (${bgIds})
+      `);
+    } catch {
+      return [];
+    }
+  };
+  const bgRequiredRoster = await rosterGate('datasheet_bodyguard_group_required_roster_datasheet');
+  const bgExcludedRoster = await rosterGate('datasheet_bodyguard_group_excluded_roster_datasheet');
+
   // 8. Fetch wargear items and profiles
   const wargearItems = await query(`SELECT id, name, wargearType FROM wargear_item`);
   const wargearItemMap = new Map<string, Record<string, unknown>>();
@@ -747,11 +765,26 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
   });
 
   const bodyguardMap = new Map<string, string[]>();
+  const leadConditionMap = new Map<string, LeadCondition[]>();
+  const namesFor = (rows: Record<string, unknown>[], bgId: unknown) =>
+    rows.filter(r => r.datasheetBodyguardGroupId === bgId).map(r => normalizeName(String(r.name)));
   bodyguardGroups.forEach(bg => {
     const names = bgDatasheets.filter(d => d.datasheetBodyguardGroupId === bg.id).map(d => String(d.name));
     const kws = bgKeywords.filter(k => k.datasheetBodyguardGroupId === bg.id).map(k => String(k.name));
     if (!bodyguardMap.has(String(bg.datasheetId))) bodyguardMap.set(String(bg.datasheetId), []);
     bodyguardMap.get(String(bg.datasheetId))!.push(...names, ...kws);
+
+    const requiresInRoster = namesFor(bgRequiredRoster, bg.id);
+    const excludedIfInRoster = namesFor(bgExcludedRoster, bg.id);
+    if (requiresInRoster.length || excludedIfInRoster.length) {
+      if (!leadConditionMap.has(String(bg.datasheetId))) leadConditionMap.set(String(bg.datasheetId), []);
+      leadConditionMap.get(String(bg.datasheetId))!.push({
+        targets: [...names, ...kws].map(normalizeName),
+        bodyguardType: String(bg.bodyguardType),
+        requiresInRoster,
+        excludedIfInRoster,
+      });
+    }
   });
 
   return datasheets.map(ds => ({
@@ -771,7 +804,8 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
     rules: rulesMap.get(String(ds.id)) || [],
     pointsSteps: datasheetPointsSteps.filter(dps => dps.datasheetId === ds.id).map(dps => ({ stepAt: dps.stepAt, stepPoints: dps.stepPoints })),
     damageProfiles: damageRows.filter(dr => dr.datasheetId === ds.id).map(dr => ({ name: String(dr.name), damagedAt: dr.damagedAt != null ? String(dr.damagedAt) : null, rules: String(dr.rules ?? '') })),
-    leads: bodyguardMap.get(String(ds.id)) || [],
+    leads: [...new Set(bodyguardMap.get(String(ds.id)) || [])],
+    leadConditions: leadConditionMap.get(String(ds.id)),
     limitedWargearChoiceSets: limitedSetsMap.get(String(ds.id)) || [],
     wargearLimits: limitsMap.get(String(ds.id)) || [],
     wargearRules: wargearRulesMap.get(String(ds.id)) || [],

@@ -26,12 +26,12 @@ prompt. The file lives at `public/40k.sqlite` locally and is gitignored.
 - `metadata` — single row, single column `dataVersion` (an integer that increments with
   app data updates; the app surfaces it in the dashboard).
 - `grdb_migrations` — GRDB's applied-migration ledger (schema version history).
-- **147 tables, ~400 indexes, ~23 triggers** (stable across recent data versions).
+- **149 tables, ~406 indexes, ~23 triggers** (stable across recent data versions).
 - A copy extracted with `sqlite3 ... ".backup"` is fully checkpointed — no `-wal`/`-shm`
   sidecar files.
 
 ```bash
-sqlite3 public/40k.sqlite 'SELECT DISTINCT dataVersion FROM metadata;'   # e.g. 995
+sqlite3 public/40k.sqlite 'SELECT DISTINCT dataVersion FROM metadata;'   # e.g. 1008
 sqlite3 public/40k.sqlite '.tables'                             # list all tables
 sqlite3 public/40k.sqlite '.schema datasheet'                   # one table's DDL
 ```
@@ -63,29 +63,29 @@ sqlite3 public/40k.sqlite '.schema datasheet'                   # one table's DD
 
 ## Table map
 
-Approximate row counts from data version 995 — they drift slowly between versions but
+Approximate row counts from data version 1008 — they drift slowly between versions but
 the shape doesn't.
 
 ### Datasheets & models — the unit core
 
 | Table | ~Rows | Key columns / links |
 |---|---|---|
-| `datasheet` | 1,174 | `id`, `name`, `lore`, `baseSize`, `maxModelCount`, `unitComposition` (prose), `publicationId`, `isFreeFromEntitlements`, **`isLegends`** |
-| `miniature` | 1,593 | statline columns, `datasheetId`, `statlineHidden`, `isSupremeCommander`, `cannotBeWarlord`, `miniatureSlots` |
-| `unit_composition` | 1,526 | `datasheetId`, **`points` (INTEGER)**, `isDefault` — one row per legal size/price tier |
+| `datasheet` | 1,181 | `id`, `name`, `lore`, `baseSize`, `maxModelCount`, `unitComposition` (prose), `publicationId`, `isFreeFromEntitlements`, **`isLegends`** |
+| `miniature` | 1,603 | statline columns, `datasheetId`, `statlineHidden`, `isSupremeCommander`, `cannotBeWarlord`, `miniatureSlots` |
+| `unit_composition` | 1,533 | `datasheetId`, **`points` (INTEGER)**, `isDefault` — one row per legal size/price tier |
 | `unit_composition_miniature` | — | which miniatures (`min`/`max` of each) fill each tier |
 | `datasheet_points_step` | — | `datasheetId`, `stepAt` (model count), `stepPoints` — stepped pricing for block-sold units |
 | `datasheet_damage` | — | bracketed "damaged" statlines for vehicles/monsters |
 | `invulnerable_save` | — | `datasheetId`/`miniatureId`, `save`/`meleeSave`/`rangedSave`, `rules` |
-| `miniature_keyword` ↔ `keyword` (1,173) | — | per-model keywords |
+| `miniature_keyword` ↔ `keyword` (1,177) | — | per-model keywords |
 | `datasheet_faction_keyword` ↔ `faction_keyword` (44) | — | faction keywords a datasheet carries — the practical "what army is this?" link |
 
 ### Wargear & loadouts
 
 | Table | ~Rows | Key columns / links |
 |---|---|---|
-| `wargear_item` | 4,150 | `name`, `wargearType`, `ruleText` — names repeat; items are per-datasheet instances |
-| `wargear_item_profile` | 4,485 | `wargearItemId`, `name`, `type` (ranged/melee), `range`, `attacks`, `ballisticSkill`/`weaponSkill`, `strength`, `armourPenetration`, `damage`, **`hunterProfileKeyword`** (conditional profile — see [Hunter profiles](#conditional-hunter-weapon-profiles)) |
+| `wargear_item` | 4,174 | `name`, `wargearType`, `ruleText` — names repeat; items are per-datasheet instances |
+| `wargear_item_profile` | 4,511 | `wargearItemId`, `name`, `type` (ranged/melee), `range`, `attacks`, `ballisticSkill`/`weaponSkill`, `strength`, `armourPenetration`, `damage`, **`hunterProfileKeyword`** (conditional profile — see [Hunter profiles](#conditional-hunter-weapon-profiles)) |
 | `wargear_ability` + `wargear_item_profile_wargear_ability` | — | weapon special rules and their links to profiles |
 | `base_miniature_loadout` / `base_miniature_loadout_wargear_option` | — | baseline gear each miniature starts with |
 | `loadout_choice_set` → `loadout_choice` → `loadout_choice_wargear_item` | — | default loadout + swap options (`limit`, `alternate`) |
@@ -96,7 +96,7 @@ the shape doesn't.
 
 | Table | ~Rows | Key columns / links |
 |---|---|---|
-| `datasheet_ability` + `datasheet_datasheet_ability` | 2,329 | `name`, `abilityType` (`core`/`faction`/`datasheet`), `rules`, `isPsychic`/`isAura`, `armyRuleId`, `detachmentRuleId`; the link table carries `restriction` |
+| `datasheet_ability` + `datasheet_datasheet_ability` | 2,365 | `name`, `abilityType` (`core`/`faction`/`datasheet`), `rules`, `isPsychic`/`isAura`, `armyRuleId`, `detachmentRuleId`; the link table carries `restriction` |
 | `datasheet_sub_ability`, `datasheet_rule` | — | nested sub-abilities / per-datasheet rules |
 | `army_rule` + `army_rule_faction_keyword` | — | faction-wide rules, keyword-gated |
 | `allegiance_ability` / `allegiance_ability_group` | — | chapter/legion-style allegiance abilities |
@@ -107,16 +107,16 @@ the shape doesn't.
 
 | Table | ~Rows | Key columns / links |
 |---|---|---|
-| `detachment` | 282 | `name`, **`detachmentPointsCost` (INTEGER)** — the base DP cost (1–3), `isCombatPatrol`, `publicationId` |
+| `detachment` | 283 | `name`, **`detachmentPointsCost` (INTEGER)** — the base DP cost (1–3), `isCombatPatrol`, `publicationId` |
 | `detachment_faction_detachment_points_cost` | 0 (currently empty) | per-faction DP-cost **overrides**: `(detachmentId, factionKeywordId)` composite PK + `detachmentPointsCost`. When a detachment costs different DP for a specific faction, the override wins — `COALESCE(override, base)` |
 | `detachment_rule` | — | `name`, `detachmentId`; rule text hangs off `rule_container_component.detachmentRuleId` |
 | `detachment_faction_keyword` | — | which faction(s) a detachment belongs to |
 | `detachment_unique_keyword` | — | keyword uniqueness restrictions within the detachment |
 | `detachment_detail*`, `detachment_force_disposition`, `detachment_*_datasheet`, `detachment_*_warlord_miniature` | — | flavour bullets, force-disposition link, composition/warlord gating |
-| `enhancement` | 869 | `name`, `rules`, `basePointsCost` (INTEGER), `detachmentId`, `enhancementType`, `cannotBeWarlord` |
+| `enhancement` | 871 | `name`, `rules`, `basePointsCost` (INTEGER), `detachmentId`, `enhancementType`, `cannotBeWarlord` |
 | `enhancement_*` (keyword groups, required wargear) | — | which units may take each enhancement |
 | `enhancement_*` (`bodyguard_group(_datasheet/_keyword)`) | — | which squad(s) an enhancement additionally lets its wearer lead/support, once taken |
-| `stratagem` | 1,292 | `name`, `cpCost` (TEXT), `category` (`battleTactic`/`epicDeed`/`strategicPloy`/…), `whenRules`/`targetRules`/`effectRules`/`restrictionRules`, `key`, `detachmentId` |
+| `stratagem` | 1,294 | `name`, `cpCost` (TEXT), `category` (`battleTactic`/`epicDeed`/`strategicPloy`/…), `whenRules`/`targetRules`/`effectRules`/`restrictionRules`, `key`, `detachmentId` |
 | `stratagem_phase` | — | phases each stratagem can fire in |
 
 ### Leader / bodyguard attachments
@@ -126,16 +126,17 @@ the shape doesn't.
 | `datasheet_bodyguard_group` | `datasheetId` (the **leader**), `factionKeywordId`, `requiredDetachmentId`, `excludedDetachmentId` |
 | `datasheet_bodyguard_group_datasheet` | `datasheetBodyguardGroupId`, `datasheetId` (a **bodyguard** unit the leader may join) |
 | `datasheet_bodyguard_group_keyword` | keyword-based bodyguard gating |
+| `datasheet_bodyguard_group_required_roster_datasheet` / `_excluded_roster_datasheet` | roster-level gating: the leader may only use this group if the roster does (or does not) also contain the listed datasheet. 1 row each as of v1008 (a leader who becomes *support* when another named leader is in the army). Loaded as `AppDatasheet.leadConditions`, resolved by `resolveRosterGatedRole()` in `utils/attachments.ts` |
 | `enhancement_bodyguard_group` | `enhancementId` (the **leader** only while this enhancement is equipped), `bodyguardType` (`leader`/`support`) — mirrors `datasheet_bodyguard_group` but scoped to an equipped enhancement instead of being intrinsic to the datasheet (e.g. Orks' *Kaptin's Hat* → Flash Gitz) |
 | `enhancement_bodyguard_group_datasheet` / `_keyword` | the bodyguard unit(s)/keyword the enhancement additionally permits leading |
 
 ### Keywords, allies, missions, publications
 
-- **Keywords:** `keyword` (~1,239), `faction_keyword` (~43), `conditional_keyword`,
+- **Keywords:** `keyword` (~1,177), `faction_keyword` (~44), `conditional_keyword`,
   `keyword_restriction_group*`.
 - **Allies:** `allied_faction` + a dozen `allied_faction_*` link tables (who can ally,
   contributed datasheets/keywords/warlords, points limits).
-- **Missions** (not datasheet-linked): `primary_mission` (~49) →
+- **Missions** (not datasheet-linked): `primary_mission` (~52) →
   `primary_mission_objective` → `primary_mission_objective_scoring` (`victoryPoints`,
   `isCumulative`); `secondary_mission*` mirrors it; plus `force_disposition*`,
   `mission_pack`, `mission_layout*`, `mission_deployment`, `mission_twist`,
@@ -144,10 +145,11 @@ the shape doesn't.
   construction limits for that size: `detachmentPointsLimit`, `enhancementLimit`,
   `duplicateUnitLimit`. The authoritative source for "how many detachment points /
   enhancements / duplicate datasheets at this game size".
-- **Publications & FAQ:** `publication` (~70) — most entities carry `publicationId`;
-  `faq` / `faq_config` hold errata with text inline. `isCombatPatrol` (24 rows true)
+- **Publications & FAQ:** `publication` (~81) — most entities carry `publicationId`;
+  `faq` / `faq_config` hold errata with text inline. `isCombatPatrol` (27 rows true)
   marks the `Combat Patrol: X` boxed-set books; `combatPatrolName` and `errataDate`
   are optional labels.
+- **Publication lore / art:** `publication_lore` and `publication_art` (`title`, `publishDate`, `displayOrder`, `publicationId`) — narrative/artwork sections whose text hangs off `rule_container_component.publicationLoreId`/`publicationArtId`. Flavour only; unused.
 
 ### App-runtime tables (not dataset content)
 
@@ -199,7 +201,7 @@ All SQL lives in [`src/utils/db.ts`](./src/utils/db.ts). Coverage today:
 |---|---|
 | Faction list (`getFactionList`) | `faction_keyword`, `datasheet_faction_keyword`, `detachment_faction_keyword` |
 | Disposition mission intel / secondary deck (`getDispositionIntel`, `getSecondaryMissions`) | `force_disposition`, `force_disposition_mission`, `force_disposition_mission_recommended_preset`, `mission_preset`, `mission_layout`, `mission_deployment`, `primary_mission`, `primary_mission_objective(_scoring)`, `secondary_mission`, `secondary_mission_objective(_scoring)`, `secondary_mission_action` | Army Builder print export (assembled in `utils/missionIntel.ts`) |
-| Units per faction (`getUnitsByFaction`) | `datasheet`, `publication`, `datasheet_faction_keyword`, `miniature`, `miniature_keyword`, `keyword`, `unit_composition(_miniature)`, `datasheet_points_step`, `datasheet_datasheet_ability`, `datasheet_ability`, `datasheet_bodyguard_group(_datasheet/_keyword)`, `datasheet_sub_ability`, `wargear_item`, `wargear_item_profile`, `wargear_item_profile_wargear_ability`, `wargear_ability`, `base_miniature_loadout(_wargear_option)`, `wargear_option`, `loadout_choice_set`, `loadout_choice`, `loadout_choice_wargear_item`, `limited_wargear_choice_set`, `limited_wargear_choice`, `limited_wargear_choice_wargear_item`, `wargear_limit`, `all_model_wargear_choice(_set/_wargear_item)`, `wargear_option_group` |
+| Units per faction (`getUnitsByFaction`) | `datasheet`, `publication`, `datasheet_faction_keyword`, `miniature`, `miniature_keyword`, `keyword`, `unit_composition(_miniature)`, `datasheet_points_step`, `datasheet_datasheet_ability`, `datasheet_ability`, `datasheet_bodyguard_group(_datasheet/_keyword/_required_roster_datasheet/_excluded_roster_datasheet)`, `datasheet_sub_ability`, `wargear_item`, `wargear_item_profile`, `wargear_item_profile_wargear_ability`, `wargear_ability`, `base_miniature_loadout(_wargear_option)`, `wargear_option`, `loadout_choice_set`, `loadout_choice`, `loadout_choice_wargear_item`, `limited_wargear_choice_set`, `limited_wargear_choice`, `limited_wargear_choice_wargear_item`, `wargear_limit`, `all_model_wargear_choice(_set/_wargear_item)`, `wargear_option_group` |
 | Detachments per faction (`getDetachmentsByFaction`) | `detachment` (+ `detachment_faction_detachment_points_cost` for per-faction DP overrides), `detachment_faction_keyword`, `detachment_rule`, `rule_container_component`, `enhancement` (+ `enhancement_required_keyword_group`, `enhancement_required_keyword_group_keyword`, `enhancement_excluded_keyword`, `enhancement_bodyguard_group`, `enhancement_bodyguard_group_datasheet`, `enhancement_bodyguard_group_keyword`, `enhancement_required_keyword_group_faction_keyword`), `stratagem` (+ `stratagem_phase`), `detachment_unique_keyword`, `detachment_force_disposition`, `force_disposition`, `detachment_detail(_bullet_point)`, `detachment_linked_datasheet` |
 | Army Builder game-size limits (`getBattleSizes`) | `battle_size` |
 | Allied units + caps (`getAlliedUnitsForFaction`, `getAlliedLimitsForFaction`) | `faction_keyword_allied_faction`, `allied_faction_datasheet`, `allied_faction_required_detachment`, `allied_faction_parent_faction_keyword`, `allied_faction_keyword`, `allied_faction_keyword_slotless_keyword_group(_donor_keyword)`, `allied_faction_points_limit`, `battle_size`, `keyword`, `datasheet`, `publication` |
@@ -224,7 +226,7 @@ carry both a parent and child faction keyword.
 
 Regenerate this list anytime with `comm -23 <(sqlite3 public/40k.sqlite '.tables' | tr -s ' ' '\n' | sort) <(grep -oE '\b[a-z_][a-z0-9_]*\b' src/utils/db.ts | sort -u)` —
 it diffs every table name in the live schema against every identifier `db.ts`
-actually references. As of this writing, 35 of the DB's 147 tables are untouched.
+actually references. As of this writing, 35 of the DB's 149 tables are untouched.
 The 2026-09-08 pass closed the whole former "content-integration gaps" list (see
 [TODO.md](./TODO.md)); what's left splits into three groups:
 
@@ -250,6 +252,7 @@ The 2026-09-08 pass closed the whole former "content-integration gaps" list (see
   `keyword_ally_restricting_keyword`, `faction_keyword_mandatory_allegiance_ability`,
   `army_rule_excluded_from_command_bunker_faction_keyword`, `behaviour_type`
   (datasheet movement behaviors like Fly/Deep Strike).
+- **Flavour content**: `publication_lore`, `publication_art`.
 - **Roster sub-detail**: `roster_unit_enhancement`, `roster_validation_state` (the
   `roster*` family is otherwise integrated — see the roster-import row above).
 - **App/user-state** (not gameplay content at all — companion-app account state):
@@ -346,8 +349,8 @@ schema and content the earlier 10th-edition data never exercised.
 **`datasheet.isLegends`** (BOOLEAN, default 0) — new column. Marks a
 [Warhammer Legends](https://www.warhammer-community.com/warhammer-legends/)
 datasheet: still playable in open and narrative games, but **not legal in matched
-play**. As of v963 **40 rows** are flagged, across two `Legends: <faction>`
-publications (12 and 28). Every other publication is `isLegends = 0`.
+play**. As of v1008 **47 rows** are flagged, across three `Legends: <faction>`
+publications. Every other publication is `isLegends = 0`.
 (Run the query below against your own database to see which datasheets those are.)
 
 These datasheets carry the normal `ORKS` faction keyword and real costed
@@ -379,8 +382,8 @@ multi-profile weapon (a combi-weapon, say), where every profile is simultaneousl
 available — so **summing all of a weapon's profiles is wrong here** and roughly
 doubles its output.
 
-As of v963 there are **9 such profiles across 9 weapons**, and every one stores
-the same value: `**MONSTER/VEHICLE**`. (Three further rows store the literal string
+As of v1008 there are **12 such profiles across 12 weapons**, and every one stores
+the same value: `**MONSTER/VEHICLE**`. (Older extractions, e.g. v963, also had rows storing the literal string
 `**null**` — a dataset export bug for a missing keyword. `isMalformedHunterKeyword()` detects it and those profiles are dropped at load, so the weapon's ordinary profiles carry it.) In each case the weapon
 carries exactly two profiles — one named `Hunter` (gated) and one named `Standard`
 (ungated) — with the Hunter line the stronger of the two against qualifying
@@ -480,9 +483,10 @@ links a secondary mission to a disposition** — the 18-card deck is the same fo
 so the export prints the whole deck rather than a per-disposition subset.
 
 **The case worth handling:** a detachment usually maps to exactly one disposition,
-but *may offer several for the player to choose between*. As of v963, of 276
-detachments **241 offer exactly one, 35 offer a choice between several, and none
-offer zero**. That choice is a
+but *may offer several for the player to choose between*. As of v1008, of 283
+detachments **255 offer exactly one, 27 offer a choice between two, and one offers
+none** (a Combat Patrol detachment — the Army Builder hides the selector when there
+are no options). That choice is a
 real strategic decision: it swaps the entire row of primary missions the army can
 end up playing, so it cannot be modelled as a single value.
 
