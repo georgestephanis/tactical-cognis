@@ -32,7 +32,7 @@ npm test                       # Run zero-dependency unit tests (mathhammer, ros
 
 ## Commands & Testing
 
-Unit tests live in `tests/` — [mathhammer.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/mathhammer.test.ts) (combat math, conditional profile selection), [rosterPrint.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/rosterPrint.test.ts) (print hierarchy ordering, deployment odds), [loadout.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/loadout.test.ts) (paid-wargear pricing, tier/baseline consistency) and [missionIntel.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/missionIntel.test.ts) (disposition matchup / secondary-deck assembly). Execute them with:
+Unit tests live in `tests/` — [mathhammer.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/mathhammer.test.ts) (combat math, conditional profile selection), [rosterPrint.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/rosterPrint.test.ts) (print hierarchy ordering, deployment odds), [loadout.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/loadout.test.ts) (paid-wargear pricing, tier/baseline consistency) [missionIntel.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/missionIntel.test.ts) (disposition matchup / secondary-deck assembly) and [attachments.test.ts](https://github.com/georgestephanis/tactical-cognis/blob/trunk/tests/attachments.test.ts) (roster-gated leader/support roles). Execute them with:
 
 ```bash
 npm test
@@ -56,7 +56,7 @@ Prefer this pattern (plain asserts, zero-dependency, run via `tsx`) if you add c
   `utils/loadout.ts`; `getDatasheetCosts()` folds the default surcharge into each tier and
   the Army Builder adds only the delta from default. Never total a unit's cost any other way.
 
-- **`detachment_force_disposition`** — a detachment's force disposition, crossed with the opponent's, picks the primary mission. Nearly all map to exactly one, but a detachment **may offer a choice** (exactly one detachment does today, added by the 11th-edition codex). Anything that treats disposition as single-valued will be wrong for that case — `MergedDetachment.forceDispositions` is an array, and the Army Builder validates that a choice has been made.
+- **`detachment_force_disposition`** — a detachment's force disposition, crossed with the opponent's, picks the primary mission. Nearly all map to exactly one, but a detachment **may offer a choice** (27 of 283 do as of v1008; one Combat Patrol detachment offers none). Anything that treats disposition as single-valued will be wrong for that case — `MergedDetachment.forceDispositions` is an array, and the Army Builder validates that a choice has been made.
 
 **Schema drift:** uploaded databases come from many companion-app releases. Any column added by a newer release must be probed with the cached `hasColumn(table, column)` helper in `db.ts` and folded into the projection conditionally (`'0 AS isLegends'` etc.) — never selected unguarded, or one missing column fails the whole faction load. Verify changes against both a current DB and a copy with the new columns dropped.
 
