@@ -187,7 +187,9 @@ console.log('Testing: getPrintableDetachmentRules flattens and tags rules');
     id: 'det-b',
     name: 'Siege Force Beta',
     rules: [
-      { id: 'rule-3', name: 'Beta Fortification', lore: 'Steadfast lore', rules: 'Improve save by 1' }
+      { id: 'rule-3', name: 'Beta Fortification', lore: 'Steadfast lore', rules: 'Improve save by 1', componentType: 'text' },
+      { id: 'rule-3-lore', name: 'Beta Fortification', lore: 'Steadfast lore', rules: 'Placeholder flavor prose', componentType: 'loreAccordion' },
+      { id: 'rule-3-img', name: 'Beta Fortification', lore: null, rules: 'x', componentType: 'image' }
     ]
   } as unknown as MergedDetachment;
 
@@ -198,7 +200,7 @@ console.log('Testing: getPrintableDetachmentRules flattens and tags rules');
   } as unknown as MergedDetachment;
 
   const printableRules = getPrintableDetachmentRules([detA, detB, detC]);
-  assert(printableRules.length === 3, 'three detachment rules returned');
+  assert(printableRules.length === 3, 'three detachment rules returned (lore/image components dropped)');
   assert(printableRules[0].name === 'Alpha Doctrine', 'first rule name matches');
   assert(printableRules[0].detachmentName === 'Strike Force Alpha', 'tagged with detA name');
   assert(printableRules[1].name === 'Alpha Focus', 'second rule name matches');

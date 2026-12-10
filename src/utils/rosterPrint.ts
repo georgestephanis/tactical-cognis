@@ -102,15 +102,20 @@ export function groupAttachedEntries(
   return result;
 }
 
+/** Detachment-rule components that are flavor, not rules text — left off the print export. */
+const NON_RULE_COMPONENTS = new Set(['loreAccordion', 'image']);
+
 /**
  * Flattens the detachment rules granted by every selected detachment into one
- * printable list, tagged with the parent detachment's name.
+ * printable list, tagged with the parent detachment's name. Flavor components
+ * (lore accordions, images) are dropped.
  */
+
 export function getPrintableDetachmentRules(
   detachments: MergedDetachment[]
 ): PrintableDetachmentRule[] {
   return detachments.flatMap(det =>
-    (det.rules || []).map(rule => ({
+    (det.rules || []).filter(rule => !NON_RULE_COMPONENTS.has(rule.componentType ?? '')).map(rule => ({
       ...rule,
       detachmentName: det.name
     }))

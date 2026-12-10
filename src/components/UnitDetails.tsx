@@ -15,6 +15,7 @@ export const UnitDetails: React.FC<UnitDetailsProps> = ({ unit, onClose }) => {
   const datasheet = unit.appDatasheet;
   const costs = getDatasheetCosts(datasheet);
   const leads = datasheet?.leads || [];
+  const legendsLeads = new Set(datasheet?.legendsLeads || []);
   const [viewMode, setViewMode] = useState<'tactical' | 'datasheet'>('tactical');
 
 
@@ -381,7 +382,11 @@ export const UnitDetails: React.FC<UnitDetailsProps> = ({ unit, onClose }) => {
                     {leads.length > 0 ? (
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>
                         <div style={{ marginBottom: '0.25rem' }}>
-                          <strong>Leads:</strong> {leads.join(', ')}
+                          <strong>Leads:</strong> {leads.map((lead, i) => (
+                            <React.Fragment key={lead}>
+                              {i > 0 && ', '}{lead}{legendsLeads.has(lead) && <span className="badge badge-legends" style={{ fontSize: '0.55rem', padding: '0.05rem 0.2rem', marginLeft: '0.25rem' }} title="Warhammer Legends — not legal in matched play">LEGENDS</span>}
+                            </React.Fragment>
+                          ))}
                         </div>
                       </div>
                     ) : (
@@ -592,7 +597,7 @@ export const UnitDetails: React.FC<UnitDetailsProps> = ({ unit, onClose }) => {
                         <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                           {leads.map(lead => (
                             <span key={lead} style={{ background: 'rgba(0, 242, 254, 0.05)', border: '1px solid rgba(0, 242, 254, 0.15)', color: 'var(--accent-teal)', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
-                              {lead}
+                              {lead}{legendsLeads.has(lead) && <span className="badge badge-legends" style={{ fontSize: '0.55rem', padding: '0.05rem 0.2rem', marginLeft: '0.25rem' }} title="Warhammer Legends — not legal in matched play">LEGENDS</span>}
                             </span>
                           ))}
                         </div>

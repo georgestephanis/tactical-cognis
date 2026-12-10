@@ -911,7 +911,7 @@ export const DeepAnalysis: React.FC = () => {
                             <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                               {u.appDatasheet?.leads?.map(body => (
                                 <span key={body} style={{ background: 'rgba(226, 168, 38, 0.05)', border: '1px solid rgba(226, 168, 38, 0.15)', color: 'var(--accent-gold)', padding: '0.15rem 0.35rem', borderRadius: '4px', fontSize: '0.7rem' }}>
-                                  {body}
+                                  {body}{u.appDatasheet?.legendsLeads?.includes(body) && <span className="badge badge-legends" style={{ fontSize: '0.55rem', padding: '0.05rem 0.2rem', marginLeft: '0.25rem' }} title="Warhammer Legends — not legal in matched play">LEGENDS</span>}
                                 </span>
                               ))}
                             </div>

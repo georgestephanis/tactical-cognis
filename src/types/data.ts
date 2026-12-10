@@ -191,6 +191,8 @@ export interface Datasheet {
    * also appear in `leads`; resolve with `resolveRosterGatedRole`. Names are normalized.
    */
   leadConditions?: LeadCondition[];
+  /** The subset of `leads` that are Warhammer Legends datasheets — badge them where shown. */
+  legendsLeads?: string[];
   limitedWargearChoiceSets?: LimitedWargearChoiceSet[];
   /** Plain-text "you may replace X with Y" wargear prose (`wargear_rule.rulesText`), ordered. */
   wargearRules?: string[];
@@ -215,6 +217,8 @@ export interface AppDetachmentRule {
   name: string;
   lore: string | null;
   rules: string | null;
+  /** `rule_container_component.type` (`text`, `loreAccordion`, `image`, …); absent on hand-built rules. */
+  componentType?: string | null;
 }
 
 /**

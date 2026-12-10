@@ -430,8 +430,9 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
   `);
   const bgIds = bodyguardGroups.map(bg => `'${bg.id}'`).join(',');
 
+  const bgLegendsCol = (await hasColumn('datasheet', 'isLegends')) ? 'd.isLegends' : '0 AS isLegends';
   const bgDatasheets = bgIds ? await query(`
-    SELECT dbgd.datasheetBodyguardGroupId, d.name
+    SELECT dbgd.datasheetBodyguardGroupId, d.name, ${bgLegendsCol}
     FROM datasheet_bodyguard_group_datasheet dbgd
     JOIN datasheet d ON dbgd.datasheetId = d.id
     WHERE dbgd.datasheetBodyguardGroupId IN (${bgIds})
@@ -768,6 +769,8 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
   const leadConditionMap = new Map<string, LeadCondition[]>();
   const namesFor = (rows: Record<string, unknown>[], bgId: unknown) =>
     rows.filter(r => r.datasheetBodyguardGroupId === bgId).map(r => normalizeName(String(r.name)));
+  // Led units that are Warhammer Legends — still linked in the data, but not matched-play legal.
+  const legendsLedNames = new Set(bgDatasheets.filter(d => d.isLegends).map(d => String(d.name)));
   bodyguardGroups.forEach(bg => {
     const names = bgDatasheets.filter(d => d.datasheetBodyguardGroupId === bg.id).map(d => String(d.name));
     const kws = bgKeywords.filter(k => k.datasheetBodyguardGroupId === bg.id).map(k => String(k.name));
@@ -806,6 +809,7 @@ async function assembleDatasheets(datasheets: Record<string, unknown>[]): Promis
     damageProfiles: damageRows.filter(dr => dr.datasheetId === ds.id).map(dr => ({ name: String(dr.name), damagedAt: dr.damagedAt != null ? String(dr.damagedAt) : null, rules: String(dr.rules ?? '') })),
     leads: [...new Set(bodyguardMap.get(String(ds.id)) || [])],
     leadConditions: leadConditionMap.get(String(ds.id)),
+    legendsLeads: [...new Set(bodyguardMap.get(String(ds.id)) || [])].filter(n => legendsLedNames.has(n)),
     limitedWargearChoiceSets: limitedSetsMap.get(String(ds.id)) || [],
     wargearLimits: limitsMap.get(String(ds.id)) || [],
     wargearRules: wargearRulesMap.get(String(ds.id)) || [],
@@ -981,7 +985,8 @@ export const getDetachmentsByFaction = async (factionSlug: string): Promise<Reco
       dr.detachmentId,
       dr.name,
       rcc.title as lore,
-      rcc.textContent as rules
+      rcc.textContent as rules,
+      rcc.type as componentType
     FROM detachment_rule dr
     JOIN rule_container_component rcc ON dr.id = rcc.detachmentRuleId
     WHERE dr.detachmentId IN (${detIds})
